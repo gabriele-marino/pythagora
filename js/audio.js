@@ -203,7 +203,7 @@ const Engine = (() => {
 
   /* ---------- synth voice ---------- */
 
-  function makeSynthVoice(c, out, key, freq, level, when) {
+  function makeSynthVoice(c, out, key, freq, level, when, onEnd) {
     const r = RECIPES[key];
     const t0 = Math.max(c.currentTime + 0.005, when || 0);
     const env = c.createGain();
@@ -330,8 +330,20 @@ const Engine = (() => {
 
     let curFreq = freq;
     let released = false;
+    let ended = false;
+    const finish = () => {
+      if (ended || released) return;
+      ended = true;
+      if (onEnd) onEnd();
+    };
+    if (r.decay) {
+      // a struck tone is inaudible after ~5 time constants (−43 dB): stop it there
+      sources.forEach((s) => s.stop(t0 + r.attack + r.decay * 5));
+      sources[0].onended = finish;
+    }
     return {
       decaying: !!r.decay,
+      get ended() { return ended; },
       setFreq(f, glide = 0.035) {
         if (released || !(f > 0)) return;
         const t = c.currentTime;
@@ -474,7 +486,7 @@ const Engine = (() => {
 
   const rateFor = (freq, key) => Math.pow(2, (Theory.freqToMidi(freq, 440) - key) / 12);
 
-  function makeSampleVoice(c, out, inst, freq, level, when) {
+  function makeSampleVoice(c, out, inst, freq, level, when, onEnd) {
     const b = getBank(inst.sf);
     const env = c.createGain();
     env.gain.value = 0;
@@ -485,6 +497,12 @@ const Engine = (() => {
     let curFreq = freq;
     let lvl = level;
     let released = false;
+    let ended = false;
+    const finish = () => {
+      if (ended || released) return;
+      ended = true;
+      if (onEnd) onEnd();
+    };
 
     const begin = (s) => {
       if (released) return;
@@ -497,6 +515,7 @@ const Engine = (() => {
         src.loopEnd = s.loopEnd;
       }
       src.playbackRate.value = rateFor(curFreq, key);
+      src.onended = finish; // a non-looping sample (piano, harp…) ends by itself
       src.connect(env);
       const t = Math.max(c.currentTime + 0.005, when || 0);
       env.gain.setValueAtTime(0, t);
@@ -507,14 +526,15 @@ const Engine = (() => {
       key = nearestKey(b, Math.round(Theory.freqToMidi(curFreq, 440)));
       const ready = b.ready.get(key);
       if (ready) begin(ready);
-      else sampleFor(b, key, inst.sustain).then(begin).catch(() => {});
+      else sampleFor(b, key, inst.sustain).then(begin).catch(finish);
     };
     // the bank may still be downloading (e.g. an instrument restored from the last session)
     if (b.status === 'ready') start();
-    else loadBank(b).then(start).catch(() => {});
+    else loadBank(b).then(start).catch(finish);
 
     return {
       decaying: !inst.sustain,
+      get ended() { return ended; },
       setFreq(f, glide = 0.035) {
         if (!(f > 0)) return;
         curFreq = f;
@@ -539,9 +559,9 @@ const Engine = (() => {
 
   /* ---------- public voice factory ---------- */
 
-  function makeVoice(c, out, inst, freq, level, when) {
-    if (inst.sf) return makeSampleVoice(c, out, inst, freq, level, when);
-    return makeSynthVoice(c, out, inst.id, freq, level, when);
+  function makeVoice(c, out, inst, freq, level, when, onEnd) {
+    if (inst.sf) return makeSampleVoice(c, out, inst, freq, level, when, onEnd);
+    return makeSynthVoice(c, out, inst.id, freq, level, when, onEnd);
   }
 
   /* Keeps the overall loudness roughly constant regardless of how many partials sound. */
@@ -571,6 +591,11 @@ const Engine = (() => {
 
   let lastNotes = [];
 
+  /* Decaying instruments fall silent by themselves: once every voice has, the chord is over. */
+  function checkChordEnd() {
+    if (chordActive && chordVoices.size && [...chordVoices.values()].every((v) => v.ended)) stopChord();
+  }
+
   function startChord(notes, { arpeggio = null, rate = 6 } = {}) {
     const c = context();
     stopChord(true);
@@ -582,7 +607,7 @@ const Engine = (() => {
     const t0 = c.currentTime + 0.03;
     ordered.forEach((n, i) => {
       const when = arpeggio ? t0 + i / rate : t0;
-      chordVoices.set(n.id, makeVoice(c, bus.input, instrument, n.freq, n.gain * scale, when));
+      chordVoices.set(n.id, makeVoice(c, bus.input, instrument, n.freq, n.gain * scale, when, checkChordEnd));
     });
     emit({ type: 'playing', on: true, arpeggio, duration: arpeggio ? ordered.length / rate : 0 });
   }
@@ -602,9 +627,10 @@ const Engine = (() => {
         v.setFreq(n.freq);
         v.setLevel(n.gain * scale);
       } else {
-        chordVoices.set(n.id, makeVoice(c, bus.input, instrument, n.freq, n.gain * scale, 0));
+        chordVoices.set(n.id, makeVoice(c, bus.input, instrument, n.freq, n.gain * scale, 0, checkChordEnd));
       }
     }
+    checkChordEnd(); // the last still-sounding note may just have been removed
   }
 
   function stopChord(silent) {
