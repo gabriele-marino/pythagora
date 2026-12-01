@@ -1,0 +1,57 @@
+# Publishes Pythagora to GitHub Pages on every push to main that changes the site.
+# One-time setup on GitHub: Settings › Pages › Build and deployment › Source: "GitHub Actions".
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    # only the files that make up the site; README, screenshots etc. don't trigger a deploy
+    paths:
+      - index.html
+      - css/**
+      - js/**
+      - fonts/**
+      - .github/workflows/pages.yml
+  workflow_dispatch: # also allows a manual run from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time; a newer push waits instead of cancelling a deployment in progress
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # a typo in a script would otherwise publish a broken page
+      - name: Check the JavaScript for syntax errors
+        run: for f in js/*.js; do node --check "$f"; done
+
+      # publish only the app itself, not the README or the workflow
+      - name: Collect the site files
+        run: |
+          mkdir _site
+          cp -r index.html css js fonts _site/
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

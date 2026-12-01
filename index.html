@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pythagora — spectral harmony workbench</title>
+  <meta name="description" content="Compute, hear, reshape and export harmonic and subharmonic spectra as chords for Sibelius, Dorico and MuseScore.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%2312131a'/%3E%3Cg fill='none' stroke='%23d8b26a' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 24 Q24 6 42 24 Q24 42 6 24'/%3E%3Cpath d='M6 24 Q15 14 24 24 T42 24' opacity='.7'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/glyphs.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ top bar ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-linecap="round">
+          <line x1="3" y1="24" x2="45" y2="24" stroke-width="1.2" opacity=".55"/>
+          <path d="M5 24 Q24 4 43 24 Q24 44 5 24" stroke-width="1.8"/>
+          <path d="M5 24 Q14.5 13 24 24 T43 24" stroke-width="1.5" opacity=".75"/>
+          <path d="M5 24 Q11.33 17 17.67 24 T30.33 24 T43 24" stroke-width="1.3" opacity=".55"/>
+          <path d="M5 24 Q9.75 19.5 14.5 24 T24 24 T33.5 24 T43 24" stroke-width="1.1" opacity=".4"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Pythagora</h1>
+        <p>Spectral harmony workbench</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="undo" class="icon-btn" title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo">↶</button>
+      <button id="redo" class="icon-btn" title="Redo (⇧⌘Z / Ctrl+Y)" aria-label="Redo">↷</button>
+      <button id="share" class="ghost-btn" title="Copy a link that reopens this exact chord" aria-label="Share link"><span class="share-txt">Share link</span><svg class="share-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 5.9 0l3-3a4.2 4.2 0 0 0-5.9-5.9l-1.1 1.1"/><path d="M14 10a4.2 4.2 0 0 0-5.9 0l-3 3a4.2 4.2 0 0 0 5.9 5.9l1.1-1.1"/></svg></button>
+      <button id="tour-btn" class="ghost-btn tour-btn" title="Interactive tutorial: every control and the theory behind it"><span class="tour-ico" aria-hidden="true">✦</span><span class="tour-txt">Tutorial</span></button>
+      <button id="guide-btn" class="ghost-btn" title="How it works (?)">Guide</button>
+      <button class="primary-btn open-export">Export</button>
+      <button id="theme-btn" class="icon-btn" title="Light / dark" aria-label="Toggle light or dark theme">◐</button>
+    </div>
+  </header>
+
+  <!-- ============ parameters ============ -->
+  <aside class="controls" aria-label="Series parameters">
+
+    <section class="group" id="g-fundamental">
+      <h2>Fundamental <button class="help" data-help="fundamental" aria-label="Help: fundamental">i</button></h2>
+      <div class="row two" id="row-fund-note">
+        <label class="field">
+          <span>Note name</span>
+          <span class="with-badge">
+            <select id="fund-note" data-bind="params.fundId"></select>
+            <em id="fund-dev" class="badge" hidden></em>
+          </span>
+        </label>
+        <label class="field">
+          <span>Octave</span>
+          <select id="fund-oct" data-bind="params.octave" data-type="int"></select>
+        </label>
+      </div>
+      <div class="row two" id="row-fund-hz">
+        <label class="field">
+          <span>Frequency (Hz) <button class="help" data-help="hz" aria-label="Help: frequency">i</button></span>
+          <span class="with-btn">
+            <input type="number" id="fund-hz" data-bind="params.fundamentalHz" data-type="number" step="0.01" min="1" max="20000" inputmode="decimal">
+            <button id="play-fund" class="mini-btn" title="Hear the fundamental" aria-label="Hear the fundamental">▶</button>
+          </span>
+        </label>
+        <label class="field">
+          <span>A4 = (Hz) <button class="help" data-help="a4" aria-label="Help: reference pitch">i</button></span>
+          <input type="number" data-bind="params.a4" data-type="number" step="1" min="380" max="480">
+        </label>
+      </div>
+    </section>
+
+    <section class="group" id="g-series">
+      <h2>Series <button class="help" data-help="series" aria-label="Help: series">i</button></h2>
+      <div class="seg big" data-bind="params.series">
+        <button data-value="harmonic"><span class="seg-ico">⟋</span>Harmonic</button>
+        <button data-value="subharmonic"><span class="seg-ico">⟍</span>Subharmonic</button>
+      </div>
+      <div class="row two" id="row-partials">
+        <label class="field">
+          <span>First partial <button class="help" data-help="partials" aria-label="Help: partials">i</button></span>
+          <span class="stepper">
+            <button data-step-for="first" data-dir="-1" aria-label="Fewer">−</button>
+            <input type="number" id="first" data-bind="params.first" data-type="int" min="1" max="200" step="1">
+            <button data-step-for="first" data-dir="1" aria-label="More">+</button>
+          </span>
+        </label>
+        <label class="field">
+          <span>Last partial</span>
+          <span class="stepper">
+            <button data-step-for="last" data-dir="-1" aria-label="Fewer">−</button>
+            <input type="number" id="last" data-bind="params.last" data-type="int" min="1" max="200" step="1">
+            <button data-step-for="last" data-dir="1" aria-label="More">+</button>
+          </span>
+        </label>
+      </div>
+      <div class="field" id="field-filter">
+        <span>Keep partials <button class="help" data-help="filter" aria-label="Help: keep partials">i</button></span>
+        <div class="seg small" data-bind="params.filter">
+          <button data-value="all">All</button>
+          <button data-value="odd">Odd</button>
+          <button data-value="even">Even</button>
+          <button data-value="primes">Primes</button>
+          <button data-value="octaves">Octaves</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="g-distortion">
+      <h2>Distortion <button class="help" data-help="formula" aria-label="Help: formula">i</button>
+        <span id="distortion-reset-wrap" class="reset-wrap"><button id="reset-distortion" class="link-btn">reset</button></span>
+      </h2>
+      <div class="formula" id="formula" aria-live="polite"></div>
+      <div class="slider-field" id="sf-stretch">
+        <div class="slider-head"><span>Stretch factor <i>s</i> <button class="help" data-help="stretch" aria-label="Help: stretch">i</button></span>
+          <input type="number" class="num" data-bind="params.stretch" data-type="number" step="0.001" min="0.01" max="10"></div>
+        <input type="range" data-bind="params.stretch" data-type="number" min="0.1" max="3" step="0.001">
+      </div>
+      <div class="slider-field" id="sf-exponent">
+        <div class="slider-head"><span>Exponent <i>x</i> <button class="help" data-help="exponent" aria-label="Help: exponent">i</button></span>
+          <input type="number" class="num" data-bind="params.exponent" data-type="number" step="0.001" min="0.1" max="4"></div>
+        <input type="range" data-bind="params.exponent" data-type="number" min="0.7" max="1.3" step="0.001">
+      </div>
+      <div class="slider-field" id="sf-add">
+        <div class="slider-head"><span>Frequency addition <i class="greek">α</i> <button class="help" data-help="add" aria-label="Help: frequency addition">i</button></span>
+          <input type="number" class="num" data-bind="params.addHz" data-type="number" step="0.1" min="-5000" max="5000"></div>
+        <input type="range" data-bind="params.addHz" data-type="number" min="-300" max="300" step="0.5">
+      </div>
+    </section>
+
+    <section class="group" id="g-notation">
+      <h2>Notation</h2>
+      <div class="field" id="field-quantize">
+        <span>Quantize microtones <button class="help" data-help="quantize" aria-label="Help: quantize">i</button></span>
+        <div class="seg small" data-bind="params.quantize">
+          <button data-value="semitone">Semitone</button>
+          <button data-value="quarter">¼-tone</button>
+          <button data-value="eighth">⅛-tone</button>
+          <button data-value="cents">Cents</button>
+        </div>
+      </div>
+      <div class="field" id="field-spelling">
+        <span>Spelling <button class="help" data-help="spelling" aria-label="Help: spelling">i</button></span>
+        <div class="seg small" data-bind="params.spelling">
+          <button data-value="auto">Auto</button>
+          <button data-value="sharps">♯ Sharps</button>
+          <button data-value="flats">♭ Flats</button>
+        </div>
+      </div>
+      <div class="field" id="field-display">
+        <span>Display <button class="help" data-help="display" aria-label="Help: display">i</button></span>
+        <div class="checks">
+          <label><input type="checkbox" data-bind="view.showNumbers"><span>Partial numbers</span></label>
+          <label><input type="checkbox" data-bind="view.showCents"><span>Cents</span></label>
+          <label><input type="checkbox" data-bind="view.showMuted"><span>Ghost notes</span></label>
+          <label><input type="checkbox" data-bind="view.showNaturals"><span>Natural signs</span></label>
+          <label><input type="checkbox" data-bind="view.colorFamilies"><span>Colour families</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="g-presets">
+      <h2>Starting points <button class="help" data-help="presets" aria-label="Help: presets">i</button></h2>
+      <div id="presets" class="presets"></div>
+    </section>
+
+    <p class="credit">Notation font: Bravura (SIL OFL).</p>
+  </aside>
+
+  <!-- ============ stage ============ -->
+  <main class="stage">
+
+    <section class="card transport" aria-label="Playback">
+      <button id="play" class="play-btn" aria-pressed="false" title="Play / stop (Space)">
+        <span class="play-ico" aria-hidden="true"><i></i></span><span class="label">Play chord</span>
+      </button>
+      <div class="arp">
+        <button id="arp-up" class="ghost-btn" title="Arpeggio upwards (A)">Arpeggio ↗</button>
+        <button id="arp-down" class="ghost-btn" title="Arpeggio downwards (⇧A)">↘</button>
+      </div>
+
+      <div class="t-field" id="tf-timbre">
+        <span class="t-label">Timbre <button class="help" data-help="instrument" aria-label="Help: timbre">i</button></span>
+        <div class="picker-wrap">
+          <button id="inst-btn" class="inst-btn" aria-haspopup="true" aria-expanded="false">
+            <span class="ico"></span><span class="name"></span><span class="kind"></span><span class="caret">▾</span>
+          </button>
+          <div id="picker" class="picker" role="menu"></div>
+        </div>
+      </div>
+
+      <div class="t-field" id="tf-tuning">
+        <span class="t-label">Tuning <button class="help" data-help="tuning" aria-label="Help: tuning">i</button></span>
+        <div class="seg small" data-bind="sound.tuning">
+          <button data-value="notated">Written</button>
+          <button data-value="pure">Pure</button>
+        </div>
+      </div>
+
+      <div class="t-field" id="tf-balance">
+        <span class="t-label">Balance <button class="help" data-help="balance" aria-label="Help: balance">i</button></span>
+        <div class="seg small" data-bind="sound.balance">
+          <button data-value="natural">1/n</button>
+          <button data-value="soft">1/√n</button>
+          <button data-value="equal">Equal</button>
+        </div>
+      </div>
+
+      <div class="t-field knobs" id="tf-mix">
+        <label class="mini-slider"><span>Volume <output data-out="sound.volume" data-fmt="pct"></output></span>
+          <input type="range" data-bind="sound.volume" data-type="number" min="0" max="1" step="0.01"></label>
+        <label class="mini-slider"><span>Hall <output data-out="sound.reverb" data-fmt="pct"></output></span>
+          <input type="range" data-bind="sound.reverb" data-type="number" min="0" max="1" step="0.01"></label>
+      </div>
+
+      <div id="loading" class="loading" hidden><span></span><b><i></i></b></div>
+    </section>
+
+    <section class="card score-card" aria-label="Notation">
+      <header class="card-head">
+        <div>
+          <h3 id="score-title">Harmonic series</h3>
+          <p id="score-sub" class="sub"></p>
+        </div>
+        <div class="card-actions">
+          <span id="muted-count" class="pill-note"></span>
+          <button id="reset-edits" class="ghost-btn" hidden title="Undo every manual change to the chord">Reset edits</button>
+          <button class="primary-btn open-export">Export ⤓</button>
+        </div>
+      </header>
+      <div id="range-note" class="callout" hidden></div>
+      <div class="paper">
+        <div id="score" class="score-host"></div>
+      </div>
+      <div id="note-toolbar" class="note-bar" aria-label="Selected note"></div>
+      <p class="hint"><b>Drag</b> a note ↕ to retune it · <b>Shift</b>-drag for finer steps · <b>click</b> to hear and select · <b>double-click</b> to mute · double-click the staff to <b>add</b> a note</p>
+    </section>
+
+    <section class="card spectrum-card" aria-label="Spectrum">
+      <header class="card-head slim">
+        <h3>Spectrum</h3>
+        <p class="sub">Drag sideways to retune, up/down for loudness · thin line = pure partial</p>
+      </header>
+      <div id="spectrum" class="spectrum-host"></div>
+    </section>
+
+    <section class="card table-card" aria-label="Partials table">
+      <header class="card-head slim">
+        <h3>Partials</h3>
+        <div class="card-actions"><button id="copy-tsv" class="ghost-btn" title="Tab-separated, ready for Excel or Google Sheets">Copy table</button></div>
+      </header>
+      <div id="table" class="table-host"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- floating UI -->
+<div id="tooltip" role="tooltip"></div>
+<div id="popover" role="tooltip"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ export dialog ============ -->
+<dialog id="export" class="dialog">
+  <header><h3>Export</h3><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+  <p id="export-summary" class="export-summary"></p>
+  <div class="export-grid">
+    <article class="ex-card featured">
+      <h4>MusicXML <small>Sibelius · Dorico · MuseScore · Finale</small></h4>
+      <p>The whole chord as notation, with quarter- or eighth-tone accidentals. In Sibelius choose <b>File › Open</b> and select the file.</p>
+      <div class="field">
+        <span>Layout</span>
+        <div class="seg small" data-bind="exportOpts.layout">
+          <button data-value="grand">Chord on grand staff</button>
+          <button data-value="staves">One staff per note</button>
+        </div>
+      </div>
+      <label class="check-line"><input type="checkbox" data-bind="exportOpts.annotate"><span>Write cents next to the notes</span></label>
+      <div id="export-preview" class="export-preview" aria-hidden="true"></div>
+      <button class="primary-btn" data-export="musicxml">Download .musicxml</button>
+    </article>
+    <article class="ex-card">
+      <h4>MIDI <small>DAWs, MPE-style</small></h4>
+      <p>Each note gets its own channel and pitch bend, so microtones play back exactly in DAWs and synths. Uses the current timbre’s General MIDI program.</p>
+      <button class="ghost-btn" data-export="midi">Download .mid</button>
+    </article>
+    <article class="ex-card">
+      <h4>Audio <small>WAV</small></h4>
+      <p>Renders the chord with the current timbre, tuning, balance and hall (7 seconds).</p>
+      <button class="ghost-btn" data-export="wav">Download .wav</button>
+    </article>
+    <article class="ex-card">
+      <h4>Table <small>Excel · Sheets</small></h4>
+      <p>Tab-separated values: frequency, note name, octave and deviation in cents, plus the written pitches.</p>
+      <button class="ghost-btn" data-export="tsv">Copy to clipboard</button>
+    </article>
+  </div>
+</dialog>
+
+<!-- ============ guide ============ -->
+<dialog id="guide" class="dialog guide">
+  <header><h3>Guide</h3><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+  <button class="guide-tour" data-start-tour><span aria-hidden="true">✦</span><b>Take the interactive tutorial</b><small>A hands-on walk through every control and the theory of spectra · about 15 minutes</small></button>
+  <div class="guide-body">
+    <section>
+      <h4>What Pythagora does</h4>
+      <p>Pythagora builds a harmonic or subharmonic series on any fundamental and turns it into a <b>chord</b> you can read, hear, reshape and export. You can hear it live in many timbres, retune single notes by dragging them, and export the whole chord as a single MusicXML chord for Sibelius.</p>
+    </section>
+    <section>
+      <h4>1 · Build the series</h4>
+      <dl>
+        <dt>Fundamental</dt><dd>Note name + octave (C4 = middle C), or any frequency in Hz. A4 sets the reference pitch.</dd>
+        <dt>Harmonic / Subharmonic</dt><dd>Overtones (f₀·n) above the fundamental, or undertones (f₀/n) below it.</dd>
+        <dt>First / last partial</dt><dd>The range of partial numbers n.</dd>
+        <dt>Keep</dt><dd>Quick filters: odd, even, prime-numbered or octave partials.</dd>
+      </dl>
+    </section>
+    <section>
+      <h4>2 · Distort it (optional)</h4>
+      <p class="formula big">fₙ = f₀ · (s(n−1)+1)<sup>x</sup> + <span class="greek">α</span> &nbsp;&nbsp;·&nbsp;&nbsp; subharmonic: fₙ = f₀ / (s(n−1)+1)<sup>x</sup> − <span class="greek">α</span></p>
+      <dl>
+        <dt><i>s</i> stretch factor</dt><dd>Spacing of the ratios. 1 = natural series, 2 = odd ratios 1, 3, 5, 7…</dd>
+        <dt><i>x</i> exponent</dt><dd>Curves the series: above 1 it is stretched (piano- or bell-like), below 1 it is compressed.</dd>
+        <dt><i class="greek">α</i> frequency addition</dt><dd>Adds the same number of Hz to every partial (frequency shifting), which makes the spectrum inharmonic.</dd>
+      </dl>
+    </section>
+    <section>
+      <h4>3 · Read the notation</h4>
+      <p>Each note is labelled with its <b>partial number</b> and, in grid modes, how many <b>cents the pure partial lies from the written pitch</b> (e.g. the 7th partial of C2 is written as an A quarter-sharp, labelled +19¢). In <b>Cents</b> mode the nearest semitone is written and the label is the deviation to play. Partials an octave apart share a colour.</p>
+      <div class="acc-legend">
+        <span><b class="smufl">&#xE282;</b>quarter-sharp +50¢</span>
+        <span><b class="smufl">&#xE283;</b>three-quarter-sharp +150¢</span>
+        <span><b class="smufl">&#xE280;</b>quarter-flat −50¢</span>
+        <span><b class="smufl">&#xE281;</b>three-quarter-flat −150¢</span>
+        <span><b class="smufl">&#xE2C7;</b>natural, eighth up +25¢</span>
+        <span><b class="smufl">&#xE2C2;</b>natural, eighth down −25¢</span>
+        <span><b class="smufl">&#xE2C8;</b>sharp, eighth up +125¢</span>
+        <span><b class="smufl">&#xE2C3;</b>sharp, eighth down +75¢</span>
+        <span><b class="smufl">&#xE2C6;</b>flat, eighth up −75¢</span>
+        <span><b class="smufl">&#xE2C1;</b>flat, eighth down −125¢</span>
+      </div>
+      <p>Very high or low partials go on an extra <b>treble 15ma</b> or <b>bass 15mb</b> staff (sounding two octaves higher or lower).</p>
+    </section>
+    <section>
+      <h4>4 · Reshape the chord</h4>
+      <ul>
+        <li><b>Drag</b> a note on the staff up or down: it snaps to the current grid (¼-tone, ⅛-tone…). Hold <b>Shift</b> for finer moves. While the chord plays you hear it glide.</li>
+        <li><b>Click</b> a note to hear it and open its toolbar: step up/down, octave up/down (8va/8vb), mute, reset.</li>
+        <li><b>Double-click</b> a note to mute or unmute it; muted notes stay as faint ghosts.</li>
+        <li><b>Double-click</b> an empty place on a staff to add a new note.</li>
+        <li>In the <b>spectrum</b> drag a partial sideways to retune it or up/down to change its loudness.</li>
+        <li>Undo / redo everything with ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y).</li>
+      </ul>
+    </section>
+    <section>
+      <h4>5 · Listen</h4>
+      <p><b>Synthesis</b> timbres (sine, organ, bowed strings, reed, flute, brass, choir, bell) are tuned to the cent and work offline. <b>Sampled</b> instruments (violin, cello, flute, horn, piano, harp, choir…) are real recordings from the free FluidR3 General MIDI soundfont. Each one downloads once (≈ 2–3 MB) and is re-pitched for every microtone. Notes outside an instrument’s practical range are circled in red.</p>
+      <p><b>Written / Pure</b> compares the notated, rounded chord with the true spectrum. Switch while it plays and you’ll hear the difference.</p>
+    </section>
+    <section>
+      <h4>6 · Export to Sibelius</h4>
+      <p>Click <b>Export › MusicXML</b>, then in Sibelius use <b>File › Open</b> and pick the .musicxml file. You get the chord as a single whole-note chord on a grand staff, or one staff per note if you prefer to orchestrate. Quarter-tone accidentals are standard MusicXML. Eighth-tone arrows use the MusicXML <i>sharp-up / natural-down…</i> accidentals; check how your Sibelius version displays them. Whether Sibelius plays microtones back depends on your playback setup. Use the MIDI export for exact microtonal playback in a DAW.</p>
+    </section>
+    <section>
+      <h4>Keyboard</h4>
+      <div class="keys">
+        <span><kbd>Space</kbd> play / stop</span>
+        <span><kbd>A</kbd> arpeggio ↗ · <kbd>⇧A</kbd> ↘</span>
+        <span><kbd>P</kbd> written ↔ pure</span>
+        <span><kbd>←</kbd><kbd>→</kbd> select note</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> move by one step</span>
+        <span><kbd>⇧↑</kbd><kbd>⇧↓</kbd> octave</span>
+        <span><kbd>⌥↑</kbd><kbd>⌥↓</kbd> one cent</span>
+        <span><kbd>M</kbd> mute · <kbd>R</kbd> reset · <kbd>⌫</kbd> delete</span>
+        <span><kbd>?</kbd> this guide</span>
+      </div>
+    </section>
+  </div>
+</dialog>
+
+<script src="js/theory.js"></script>
+<script src="js/state.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/notation.js"></script>
+<script src="js/spectrum.js"></script>
+<script src="js/table.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
